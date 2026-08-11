@@ -1,0 +1,38 @@
+schemaVersion: 2.2.0
+metadata:
+  name: my-devfile
+components:
+  # shared volume so the init container's writes are visible to the dev container
+  - name: home
+    volume: {}
+
+  # main dev container
+  - name: tools
+    container:
+      image: quay.io/devfile/universal-developer-image:latest
+      mountSources: true
+      volumeMounts:
+        - name: home
+          path: /home/user
+
+  # this becomes an init container
+  - name: init-bash-profile
+    container:
+      image: registry.access.redhat.com/ubi8/ubi-minimal:latest
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          echo 'alias ll="ls -la"' >> /home/user/.bash_profile
+          echo 'export FOO=bar' >> /home/user/.bash_profile
+      volumeMounts:
+        - name: home
+          path: /home/user
+
+commands:
+  - id: init-bash-profile-cmd
+    apply:
+      component: init-bash-profile
+
+events:
+  preStart:
+    - init-bash-profile-cmd
